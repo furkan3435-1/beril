@@ -1,0 +1,660 @@
+﻿@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+:root[data-theme="pembe"] {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #5b1f3a;
+  background: #fff7fb;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --page-bg:
+    radial-gradient(1100px 700px at 8% 8%, #ffe2ee 0%, transparent 62%),
+    radial-gradient(900px 620px at 92% 16%, #eee4ff 0%, transparent 58%),
+    radial-gradient(950px 700px at 45% 98%, #ffdceb 0%, transparent 60%),
+    linear-gradient(135deg, #fff8fc 0%, #ffe9f3 38%, #f6eeff 72%, #fff5fa 100%);
+  --title: #9d174d;
+  --body: #5b1f3a;
+  --muted: rgba(91, 31, 58, 0.72);
+  --card-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 250, 253, 0.62) 55%,
+    rgba(255, 245, 250, 0.68) 100%
+  );
+  --card-border: rgba(255, 255, 255, 0.82);
+  --card-shine: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    transparent 35%,
+    transparent 70%,
+    rgba(255, 228, 241, 0.28) 100%
+  );
+  --card-shadow:
+    0 22px 60px rgba(190, 24, 93, 0.13),
+    0 4px 16px rgba(168, 85, 247, 0.08),
+    0 2px 10px rgba(255, 255, 255, 0.9) inset;
+  --name-color: rgba(190, 24, 93, 0.11);
+  --name-stroke: rgba(190, 24, 93, 0.12);
+  --heart-color: rgba(244, 114, 182, 0.32);
+  --heart-celebrate: rgba(244, 114, 182, 0.48);
+  --sparkle-color: rgba(232, 121, 183, 0.45);
+  --icon-bg: #ffe4ef;
+  --letter-bg: rgba(255, 255, 255, 0.7);
+  --letter-text: #9f1239;
+  --badge-bg: rgba(255, 255, 255, 0.72);
+  --badge-text: #db2777;
+  --chip-bg: rgba(255, 255, 255, 0.85);
+  --chip-text: #be185d;
+  --control-bg: rgba(255, 255, 255, 0.8);
+  --control-text: #be185d;
+  --control-border: rgba(255, 255, 255, 0.75);
+  --btn-no: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+  --vignette: radial-gradient(circle at 50% 35%, transparent 35%, rgba(255, 238, 247, 0.42) 100%);
+  --blob-1: rgba(251, 207, 232, 0.65);
+  --blob-2: rgba(221, 214, 254, 0.6);
+  --blob-3: rgba(251, 182, 206, 0.6);
+  --blob-4: rgba(245, 208, 254, 0.55);
+}
+
+:root[data-theme="gece"] {
+  color: #f5e8ff;
+  background: #120c24;
+
+  --page-bg:
+    radial-gradient(950px 650px at 14% 8%, #2b1b4d 0%, transparent 60%),
+    radial-gradient(850px 600px at 88% 18%, #1e2956 0%, transparent 58%),
+    radial-gradient(950px 700px at 50% 96%, #3b1745 0%, transparent 60%),
+    linear-gradient(135deg, #120c24 0%, #1a1235 52%, #0f172a 100%);
+  --title: #fbcfe8;
+  --body: #f3e8ff;
+  --muted: rgba(243, 232, 255, 0.72);
+  --card-bg: linear-gradient(
+    145deg,
+    rgba(48, 30, 76, 0.76) 0%,
+    rgba(29, 25, 62, 0.64) 55%,
+    rgba(54, 25, 68, 0.7) 100%
+  );
+  --card-border: rgba(244, 114, 182, 0.28);
+  --card-shine: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    transparent 38%,
+    transparent 70%,
+    rgba(244, 114, 182, 0.1) 100%
+  );
+  --card-shadow:
+    0 24px 65px rgba(0, 0, 0, 0.45),
+    0 0 45px rgba(244, 114, 182, 0.12),
+    0 1px 10px rgba(255, 255, 255, 0.06) inset;
+  --name-color: rgba(251, 207, 232, 0.1);
+  --name-stroke: rgba(251, 207, 232, 0.14);
+  --heart-color: rgba(244, 114, 182, 0.4);
+  --heart-celebrate: rgba(244, 114, 182, 0.62);
+  --sparkle-color: rgba(253, 224, 71, 0.72);
+  --icon-bg: rgba(244, 114, 182, 0.2);
+  --letter-bg: rgba(255, 255, 255, 0.08);
+  --letter-text: #fce7f3;
+  --badge-bg: rgba(255, 255, 255, 0.1);
+  --badge-text: #f9a8d4;
+  --chip-bg: rgba(30, 22, 55, 0.88);
+  --chip-text: #fbcfe8;
+  --control-bg: rgba(30, 22, 55, 0.82);
+  --control-text: #fbcfe8;
+  --control-border: rgba(244, 114, 182, 0.3);
+  --btn-no: linear-gradient(135deg, #fb7185 0%, #be123c 100%);
+  --vignette: radial-gradient(circle at 50% 35%, transparent 28%, rgba(8, 6, 20, 0.55) 100%);
+  --blob-1: rgba(168, 85, 247, 0.28);
+  --blob-2: rgba(59, 130, 246, 0.24);
+  --blob-3: rgba(236, 72, 153, 0.26);
+  --blob-4: rgba(250, 204, 21, 0.14);
+}
+
+:root[data-theme="altin"] {
+  color: #5c2a16;
+  background: #fffaf0;
+
+  --page-bg:
+    radial-gradient(1100px 700px at 10% 5%, #fff1d6 0%, transparent 60%),
+    radial-gradient(900px 600px at 90% 15%, #ffe2d2 0%, transparent 55%),
+    radial-gradient(950px 700px at 50% 95%, #fde5c8 0%, transparent 60%),
+    linear-gradient(135deg, #fffaf0 0%, #fff0e0 45%, #ffe9dd 100%);
+  --title: #9a3412;
+  --body: #5c2a16;
+  --muted: rgba(92, 42, 22, 0.74);
+  --card-bg: linear-gradient(
+    145deg,
+    rgba(255, 252, 245, 0.82) 0%,
+    rgba(255, 246, 235, 0.64) 55%,
+    rgba(255, 240, 225, 0.7) 100%
+  );
+  --card-border: rgba(255, 255, 255, 0.82);
+  --card-shine: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    transparent 36%,
+    transparent 70%,
+    rgba(253, 186, 116, 0.22) 100%
+  );
+  --card-shadow:
+    0 22px 60px rgba(194, 65, 12, 0.12),
+    0 4px 16px rgba(217, 119, 6, 0.08),
+    0 2px 10px rgba(255, 255, 255, 0.9) inset;
+  --name-color: rgba(180, 83, 9, 0.12);
+  --name-stroke: rgba(180, 83, 9, 0.14);
+  --heart-color: rgba(234, 88, 12, 0.3);
+  --heart-celebrate: rgba(234, 88, 12, 0.46);
+  --sparkle-color: rgba(217, 119, 6, 0.55);
+  --icon-bg: #ffedd5;
+  --letter-bg: rgba(255, 255, 255, 0.68);
+  --letter-text: #9a3412;
+  --badge-bg: rgba(255, 255, 255, 0.72);
+  --badge-text: #c2410c;
+  --chip-bg: rgba(255, 252, 245, 0.88);
+  --chip-text: #9a3412;
+  --control-bg: rgba(255, 252, 245, 0.85);
+  --control-text: #9a3412;
+  --control-border: rgba(255, 255, 255, 0.8);
+  --btn-no: linear-gradient(135deg, #fb923c 0%, #e11d48 100%);
+  --vignette: radial-gradient(circle at 50% 35%, transparent 35%, rgba(255, 232, 205, 0.45) 100%);
+  --blob-1: rgba(253, 230, 138, 0.55);
+  --blob-2: rgba(254, 215, 170, 0.55);
+  --blob-3: rgba(251, 207, 232, 0.45);
+  --blob-4: rgba(253, 186, 116, 0.45);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background: var(--page-bg);
+  transition: background 600ms ease, color 400ms ease;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ---- Tema duyarlı arayüz parçaları ---- */
+.page-title {
+  color: var(--title);
+}
+
+.body-copy {
+  color: var(--body);
+}
+
+.muted-copy {
+  color: var(--muted);
+}
+
+.icon-circle {
+  background: var(--icon-bg);
+  color: var(--title);
+  box-shadow: 0 0 0 4px var(--card-border), inset 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.badge-pill {
+  background: var(--badge-bg);
+  color: var(--badge-text);
+}
+
+.letter-box {
+  background: var(--letter-bg);
+  color: var(--letter-text);
+}
+
+.chip-label {
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  border: 1px solid var(--control-border);
+}
+
+.music-btn,
+.theme-btn {
+  background: var(--control-bg);
+  color: var(--control-text);
+  border: 1px solid var(--control-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.music-error {
+  background: var(--chip-bg);
+  color: var(--badge-text);
+  border: 1px solid var(--control-border);
+}
+
+.btn-yes {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+}
+
+.btn-no {
+  background: var(--btn-no);
+  color: #ffffff;
+}
+
+.btn-primary {
+  background: var(--btn-no);
+  color: #ffffff;
+}
+
+.btn-ghost {
+  background: var(--chip-bg);
+  color: var(--control-text);
+  border: 1px solid var(--control-border);
+}
+
+.glass-card {
+  position: relative;
+  background: var(--card-bg);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  transition: background 500ms ease, border-color 500ms ease, box-shadow 500ms ease;
+}
+
+.glass-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--card-shine);
+}
+
+.glass-card::after {
+  content: "♥  Beril  ♥";
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 16px;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--chip-text);
+  background: var(--chip-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@supports not ((backdrop-filter: blur(1px))) {
+  .glass-card,
+  .music-btn,
+  .theme-btn {
+    backdrop-filter: none;
+  }
+}
+
+/* ---- Hareketli aurora / ışık katmanı ---- */
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.55;
+  background: var(--blob-color);
+  will-change: transform;
+  animation: auroraFloat var(--aurora-duration, 22s) ease-in-out infinite alternate;
+  animation-delay: var(--aurora-delay, 0s);
+  transition: background 600ms ease;
+}
+
+@keyframes auroraFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(38px, -28px, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-30px, 34px, 0) scale(0.95);
+  }
+}
+
+/* ---- "Beril" desen katmanı ---- */
+.name-float {
+  position: absolute;
+  top: -14%;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  user-select: none;
+  color: var(--name-color);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+  animation-name: driftDown;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+  transition: color 600ms ease;
+}
+
+.name-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--name-stroke);
+}
+
+@keyframes driftDown {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(-9deg);
+  }
+  100% {
+    transform: translate3d(28px, 118vh, 0) rotate(9deg);
+  }
+}
+
+/* ---- Yıldızlı gece gökyüzü ---- */
+.star-field {
+  position: absolute;
+  inset: -20%;
+  opacity: 0;
+  transition: opacity 700ms ease;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 28% 44%, #fef08a 99%, transparent),
+    radial-gradient(1.5px 1.5px at 47% 12%, #fff 99%, transparent),
+    radial-gradient(2px 2px at 63% 31%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 79% 17%, #fbcfe8 99%, transparent),
+    radial-gradient(2px 2px at 91% 48%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 18% 72%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 35% 86%, #fef08a 99%, transparent),
+    radial-gradient(2px 2px at 56% 74%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 72% 89%, #fbcfe8 99%, transparent),
+    radial-gradient(1px 1px at 88% 78%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 6% 38%, #fff 99%, transparent);
+  background-size: 380px 380px;
+  animation: starShift 60s linear infinite alternate;
+}
+
+:root[data-theme="gece"] .star-field {
+  opacity: 0.75;
+}
+
+@keyframes starShift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-40px, 30px, 0);
+  }
+}
+
+/* ---- Işık noktaları (bokeh) ---- */
+.soft-vignette {
+  background: var(--vignette);
+  transition: background 600ms ease;
+}
+
+.bokeh-orb {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.78) 0%, rgba(255, 214, 234, 0.24) 45%, transparent 72%);
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+  animation: bokehDrift var(--bokeh-duration, 16s) ease-in-out infinite alternate;
+  animation-delay: var(--bokeh-delay, 0s);
+  will-change: transform;
+}
+
+@keyframes bokehDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(-18px, -42px, 0) scale(1.2);
+    opacity: 0.75;
+  }
+}
+
+/* ---- Süzülen kalpler ve parıltılar ---- */
+.heart-float {
+  position: absolute;
+  bottom: -40px;
+  color: var(--heart-color);
+  user-select: none;
+  animation-name: floatUp;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+  transition: color 600ms ease;
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-16px, -115vh, 0) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.sparkle-float {
+  position: absolute;
+  color: var(--sparkle-color);
+  user-select: none;
+  animation-name: sparkleTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+  transition: color 600ms ease;
+}
+
+@keyframes sparkleTwinkle {
+  0% {
+    transform: translate3d(0, 10px, 0) scale(0.6) rotate(0deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.8;
+  }
+  50% {
+    transform: translate3d(10px, -18px, 0) scale(1.15) rotate(45deg);
+    opacity: 0.35;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-8px, -46px, 0) scale(0.7) rotate(90deg);
+    opacity: 0;
+  }
+}
+
+/* ---- Yerel, harici bağımlılığı olmayan sevimli sahne ---- */
+.cute-scene {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 148px;
+  height: 148px;
+  margin-left: auto;
+  margin-right: auto;
+  border-radius: 2rem;
+  background: var(--icon-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+
+.cute-scene__main {
+  font-size: 4.5rem;
+  line-height: 1;
+  animation: sceneBob 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.08));
+}
+
+.cute-scene__prop {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  font-size: 2.1rem;
+  line-height: 1;
+  animation: sceneTilt 3.8s ease-in-out infinite;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.1));
+}
+
+.cute-scene__heart {
+  position: absolute;
+  color: var(--badge-text);
+  font-weight: 700;
+  animation: sceneHeart 3s ease-in-out infinite;
+}
+
+.cute-scene__heart--1 {
+  top: 14px;
+  left: 18px;
+  font-size: 18px;
+}
+
+.cute-scene__heart--2 {
+  top: 34px;
+  right: 20px;
+  font-size: 13px;
+  animation-delay: -1.1s;
+}
+
+.cute-scene__heart--3 {
+  bottom: 24px;
+  left: 22px;
+  font-size: 14px;
+  animation-delay: -2s;
+}
+
+@keyframes sceneBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+
+@keyframes sceneTilt {
+  0%,
+  100% {
+    transform: rotate(-8deg) scale(1);
+  }
+  50% {
+    transform: rotate(10deg) scale(1.08);
+  }
+}
+
+@keyframes sceneHeart {
+  0%,
+  100% {
+    transform: translateY(2px) scale(0.9);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-8px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+.soft-pulse {
+  animation: softPulse 2.6s ease-in-out infinite;
+}
+
+@keyframes softPulse {
+  0%,
+  100% {
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 12px 30px rgba(16, 185, 129, 0.35);
+    filter: brightness(1.02);
+  }
+}
+
+.pop-in {
+  animation: popIn 500ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Kutlama anında arka plan biraz daha ısınır */
+.celebrating .aurora-blob {
+  opacity: 0.72;
+}
+
+.celebrating .heart-float {
+  color: var(--heart-celebrate);
+  animation-duration: 7s !important;
+}
+
+@media (max-width: 640px) {
+  .name-float {
+    opacity: 0.78;
+  }
+  .heart-float {
+    opacity: 0.85;
+  }
+  .aurora-blob {
+    filter: blur(45px);
+  }
+  .decor-hide-mobile {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-float,
+  .heart-float,
+  .sparkle-float,
+  .aurora-blob,
+  .bokeh-orb,
+  .star-field,
+  .cute-scene__main,
+  .cute-scene__prop,
+  .cute-scene__heart,
+  .soft-pulse,
+  .pop-in {
+    animation: none !important;
+  }
+}
