@@ -1,75 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import "./App.css";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import EyesBackground from "./components/EyesBackground";
+import MeetCounter from "./components/MeetCounter";
+import {
+  NO_FINAL_NOTE,
+  NO_FINAL_SUBNOTE,
+  NO_FINAL_THRESHOLD,
+  getNoLabel,
+  getNoNote,
+} from "./data/noNotes";
+import {
+  buildMeetingIcs,
+  getMeetingDateLabel,
+} from "./data/calendarPlan";
+import {
+  CAPSULE_LABEL,
+  CAPSULE_MESSAGE,
+  getCapsuleDateLabel,
+  getCapsuleRemainingText,
+  getCapsuleUnlockMs,
+} from "./data/capsule";
 
-const NO_PHRASES = [
-  "Hayır",
-  "Emin misin, Beril?",
-  "Gerçekten mi? Kalbim buna inanmadı.",
-  "Bir daha düşün... beni birazcık seviyorsundur.",
-  "Bak kalbim tam burada, duyuyor musun?",
-  "Ya şaka yapıyorsan?",
-  "Lütfen Beril, minik bir 'evet' çıksa?",
-  "Bu cevabı kabul etmekte zorlanıyorum.",
-  "Şu 'Evet' butonu çok masum duruyor bence.",
-  "Bence kalbin 'evet' diyor.",
-  "Bir şans daha? :)",
-  "İnat ediyorsun ama ben umutluyum.",
-  "Kalbim ısrarcı, biliyorsun.",
-  "Hâlâ mı hayır? Ben yine soracağım.",
-  "Son kararın mı? (Evet demek çok yakışır.)",
-];
-
-const NAME_ITEMS = Array.from({ length: 18 }, (_, i) => ({
-  id: i,
-  left: (i * 13) % 100,
-  size: 18 + (i % 5) * 8,
-  duration: 18 + (i % 6) * 4,
-  delay: -(i % 10) * 1.7,
-}));
-
-const HEART_ITEMS = Array.from({ length: 14 }, (_, i) => ({
-  id: i,
-  left: (i * 9 + 5) % 100,
-  size: 14 + (i % 4) * 8,
-  duration: 10 + (i % 5) * 3,
-  delay: -(i % 7) * 1.6,
-}));
-
-type Theme = "pembe" | "gece" | "altin";
-
-const THEMES: { id: Theme; label: string; swatch: string }[] = [
-  { id: "pembe", label: "Pembe Rüya", swatch: "linear-gradient(135deg, #fbcfe8, #ddd6fe)" },
-  { id: "gece", label: "Yıldızlı Gece", swatch: "linear-gradient(135deg, #1e1b4b, #be185d)" },
-  { id: "altin", label: "Altın Şafak", swatch: "linear-gradient(135deg, #fde68a, #fb923c)" },
-];
-
-const AURORA_ITEMS = [
-  { id: 0, blob: "--blob-1", left: "-12%", top: "-8%", size: 420, duration: 24, delay: -4 },
-  { id: 1, blob: "--blob-2", left: "62%", top: "4%", size: 380, duration: 28, delay: -11 },
-  { id: 2, blob: "--blob-3", left: "18%", top: "62%", size: 440, duration: 26, delay: -17 },
-  { id: 3, blob: "--blob-4", left: "72%", top: "68%", size: 340, duration: 30, delay: -8 },
-];
-
-const BOKEH_ITEMS = Array.from({ length: 12 }, (_, i) => ({
-  id: i,
-  left: (i * 17 + 7) % 96,
-  top: (i * 23 + 9) % 92,
-  size: 24 + (i % 4) * 22,
-  duration: 12 + (i % 5) * 4,
-  delay: -(i % 6) * 2.3,
-}));
-
-const SPARKLE_ITEMS = Array.from({ length: 16 }, (_, i) => ({
-  id: i,
-  left: (i * 11 + 3) % 98,
-  top: (i * 19 + 6) % 94,
-  size: 10 + (i % 4) * 6,
-  duration: 5 + (i % 5) * 1.6,
-  delay: -(i % 8) * 1.1,
-  symbol: i % 3 === 0 ? "✧" : "✦",
-}));
-
-type ConfettiPiece = {
+type SparkPiece = {
   x: number;
   y: number;
   vx: number;
@@ -77,10 +28,18 @@ type ConfettiPiece = {
   size: number;
   color: string;
   rotation: number;
-  rotationSpeed: number;
-  shape: "rect" | "heart";
-  life: number;
+  spin: number;
+  heart: boolean;
 };
+
+type CopyStatus = "idle" | "ok" | "fail";
+
+const DEFAULT_VOLUME = 0.45;
+const ARENA_PAD = 6;
+const SPARK_COLORS = ["#e8b4a6", "#d4847c", "#f0d9c8", "#c98a8a", "#e6c79c"];
+const MEETING_DATE_LABEL = getMeetingDateLabel();
+const CAPSULE_DATE_LABEL = getCapsuleDateLabel();
+const CAPSULE_UNLOCK_MS = getCapsuleUnlockMs();
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -89,163 +48,270 @@ function clamp(value: number, min: number, max: number) {
 export default function App() {
   const [noCount, setNoCount] = useState(0);
   const [yesPressed, setYesPressed] = useState(false);
+  const [sceneOnly, setSceneOnly] = useState(false);
   const [isMusicOn, setIsMusicOn] = useState(false);
-  const [musicReady, setMusicReady] = useState(true);
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      const saved = localStorage.getItem("beril-tema");
-      if (saved === "pembe" || saved === "gece" || saved === "altin") return saved;
-    } catch {
-      // Depolama erişilemezse varsayılan tema kullanılır.
-    }
-    return "pembe";
-  });
-  const [noPosition, setNoPosition] = useState({ x: 12, y: 24 });
-  const [noIsDodging, setNoIsDodging] = useState(false);
+  const [musicAvailable, setMusicAvailable] = useState(true);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const [noPosition, setNoPosition] = useState({ x: 12, y: 12 });
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+  const [capsuleNowMs, setCapsuleNowMs] = useState(() => Date.now());
+  const [capsuleOpen, setCapsuleOpen] = useState(false);
+  const [capsuleNudge, setCapsuleNudge] = useState(false);
+  const [calendarStatus, setCalendarStatus] = useState<CopyStatus>("idle");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const musicIntentRef = useRef(false);
-  const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const confettiFrameRef = useRef<number | null>(null);
-  const confettiPiecesRef = useRef<ConfettiPiece[]>([]);
+  const shouldAutoPlayRef = useRef(true);
   const actionAreaRef = useRef<HTMLDivElement | null>(null);
   const noButtonRef = useRef<HTMLButtonElement | null>(null);
+  const manualUrlRef = useRef<HTMLInputElement | null>(null);
+  const sparkCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sparkFrameRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const calendarTimerRef = useRef<number | null>(null);
+  const calendarUrlRef = useRef<string | null>(null);
 
-  const yesScale = useMemo(() => Math.min(1 + noCount * 0.06, 1.45), [noCount]);
-  const yesFontSize = useMemo(() => Math.min(17 + noCount * 2, 32), [noCount]);
-  const noLabel = NO_PHRASES[Math.min(noCount, NO_PHRASES.length - 1)];
+  const capsuleUnlocked = capsuleNowMs >= CAPSULE_UNLOCK_MS;
+
+  const isFinalStage = noCount >= NO_FINAL_THRESHOLD;
+  const noLabel = getNoLabel(noCount, isFinalStage);
+  const noNote = isFinalStage ? NO_FINAL_NOTE : getNoNote(noCount);
+  const yesScale = Math.min(1 + noCount * 0.012, 1.12);
+  const yesFontSize = Math.min(19 + noCount * 0.25, 23);
+
+  const getBounds = useCallback(() => {
+    const area = actionAreaRef.current;
+    const btn = noButtonRef.current;
+    if (!area || !btn) return null;
+
+    const areaRect = area.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    const maxX = Math.max(ARENA_PAD, areaRect.width - btnRect.width - ARENA_PAD);
+    const maxY = Math.max(ARENA_PAD, areaRect.height - btnRect.height - ARENA_PAD);
+    return { minX: ARENA_PAD, minY: ARENA_PAD, maxX, maxY, btnWidth: btnRect.width };
+  }, []);
+
+  const centerNoButton = useCallback(() => {
+    const bounds = getBounds();
+    if (!bounds) return;
+    setNoPosition({
+      x: (bounds.minX + bounds.maxX) / 2,
+      y: clamp(12, bounds.minY, bounds.maxY),
+    });
+  }, [getBounds]);
+
+  const moveNoButton = useCallback(() => {
+    const bounds = getBounds();
+    if (!bounds) return;
+
+    setNoPosition((prev) => {
+      let nextX = prev.x;
+      let nextY = prev.y;
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const candidateX = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
+        const candidateY = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
+        const distance = Math.hypot(candidateX - prev.x, candidateY - prev.y);
+        nextX = candidateX;
+        nextY = candidateY;
+        if (distance >= Math.min(56, (bounds.maxX - bounds.minX) / 3)) break;
+      }
+
+      return {
+        x: clamp(nextX, bounds.minX, bounds.maxX),
+        y: clamp(nextY, bounds.minY, bounds.maxY),
+      };
+    });
+  }, [getBounds]);
+
+  // İlk konum: "Hayır" alanının üst ortası (taşmadan, sabit DOM düğümü).
+  useLayoutEffect(() => {
+    centerNoButton();
+  }, [centerNoButton]);
+
+  // Tıklamada kaçış ve etiket genişliği değişiminde sınırlar içinde kalma.
+  useEffect(() => {
+    if (yesPressed) return;
+    const id = window.requestAnimationFrame(() => {
+      const bounds = getBounds();
+      if (!bounds) return;
+
+      if (noCount === 0) {
+        centerNoButton();
+        return;
+      }
+
+      if (noCount < NO_FINAL_THRESHOLD) {
+        moveNoButton();
+      } else {
+        setNoPosition((prev) => ({
+          x: clamp(prev.x, bounds.minX, bounds.maxX),
+          y: clamp(prev.y, bounds.minY, bounds.maxY),
+        }));
+      }
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [centerNoButton, getBounds, moveNoButton, noCount, noLabel, yesPressed]);
+
+  // Ekran boyutu değişse bile düğme ekran/alan dışına çıkmasın.
+  useEffect(() => {
+    if (yesPressed) return;
+    const keepInside = () => {
+      if (noCount === 0) {
+        centerNoButton();
+        return;
+      }
+      const bounds = getBounds();
+      if (!bounds) return;
+      setNoPosition((prev) => ({
+        x: clamp(prev.x, bounds.minX, bounds.maxX),
+        y: clamp(prev.y, bounds.minY, bounds.maxY),
+      }));
+    };
+
+    window.addEventListener("resize", keepInside);
+    window.addEventListener("orientationchange", keepInside);
+    return () => {
+      window.removeEventListener("resize", keepInside);
+      window.removeEventListener("orientationchange", keepInside);
+    };
+  }, [centerNoButton, getBounds, noCount, yesPressed]);
 
   const setupAudio = useCallback(() => {
     if (audioRef.current) return audioRef.current;
-    const audio = new Audio();
-    audio.loop = true;
-    audio.volume = 0.45;
-    audio.preload = "metadata";
     const base = import.meta.env.BASE_URL || "/";
-    audio.src = `${base.endsWith("/") ? base : `${base}/`}music.mp3`;
-    audio.addEventListener("error", () => {
-      // Müzik dosyası yoksa uygulama sessizce devam etsin.
-      setMusicReady(false);
-      setIsMusicOn(false);
-    });
+    const src = `${base.endsWith("/") ? base : `${base}/`}music.mp3`;
+    const audio = new Audio(src);
+    audio.loop = true;
+    audio.volume = DEFAULT_VOLUME;
+    audio.preload = "auto";
+    audio.load();
     audioRef.current = audio;
     return audio;
   }, []);
 
+  useEffect(() => {
+    const audio = setupAudio();
+
+    const onPlay = () => setIsMusicOn(true);
+    const onPause = () => setIsMusicOn(false);
+    const onError = () => {
+      setIsMusicOn(false);
+      setMusicAvailable(false);
+      shouldAutoPlayRef.current = false;
+    };
+
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("error", onError);
+
+    return () => {
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("error", onError);
+      try {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch {
+        // Tarayıcı temizlik hatasını yoksay.
+      }
+      audioRef.current = null;
+    };
+  }, [setupAudio]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.volume = volume;
+  }, [volume]);
+
   const playMusic = useCallback(async () => {
     const audio = setupAudio();
-    if (!audio) return;
     try {
       await audio.play();
       setIsMusicOn(true);
-      setMusicReady(true);
-      musicIntentRef.current = true;
     } catch {
-      // Otomatik oynatma engeli veya başka bir sorun olursa sessizce geç.
+      // Otomatik oynatma engellenirse bir sonraki kullanıcı etkileşiminde tekrar denenir.
       setIsMusicOn(false);
     }
   }, [setupAudio]);
 
-  const pauseMusic = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    setIsMusicOn(false);
-  }, []);
+  // İlk etkileşimde müziği başlat (müzik paneline yapılan tıklamalar ve bilerek kapatma hariç).
+  useEffect(() => {
+    const tryStart = (event: Event) => {
+      if (!shouldAutoPlayRef.current) return;
+      const target = event.target as Element | null;
+      if (target && typeof target.closest === "function" && target.closest("[data-music-control]")) {
+        return;
+      }
+      const audio = audioRef.current;
+      if (audio && audio.paused) {
+        void playMusic();
+      }
+    };
 
-  const toggleMusic = useCallback(async () => {
-    const audio = setupAudio();
-    if (!audio) return;
-    if (audio.paused) {
-      musicIntentRef.current = true;
-      await playMusic();
-    } else {
-      musicIntentRef.current = false;
-      pauseMusic();
-    }
-  }, [pauseMusic, playMusic, setupAudio]);
-
-  const handleFirstInteraction = useCallback(() => {
-    // İlk kullanıcı etkileşiminde müziği başlatmayı dene (varsa).
-    if (!musicIntentRef.current) {
-      musicIntentRef.current = true;
-      void playMusic();
-    }
+    window.addEventListener("pointerdown", tryStart, { passive: true });
+    window.addEventListener("keydown", tryStart);
+    return () => {
+      window.removeEventListener("pointerdown", tryStart);
+      window.removeEventListener("keydown", tryStart);
+    };
   }, [playMusic]);
 
+  // "Sadece gözleri izle" modunda Esc ile karta dönüş.
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem("beril-tema", theme);
-    } catch {
-      // Depolama erişilemezse tema yalnızca bu oturumda geçerli olur.
+    if (!sceneOnly) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSceneOnly(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sceneOnly]);
+
+  useEffect(() => {
+    if (copyStatus === "fail" && manualUrlRef.current) {
+      manualUrlRef.current.focus();
+      manualUrlRef.current.select();
     }
-  }, [theme]);
+  }, [copyStatus]);
 
-  const moveNoButton = useCallback(() => {
-    const area = actionAreaRef.current;
-    const btn = noButtonRef.current;
-    if (!area || !btn) return;
-
-    const areaRect = area.getBoundingClientRect();
-    const btnRect = btn.getBoundingClientRect();
-    const padding = 8;
-
-    const maxX = Math.max(padding, areaRect.width - btnRect.width - padding);
-    const maxY = Math.max(padding, areaRect.height - btnRect.height - padding);
-    const minX = padding;
-    const minY = padding;
-
-    // Rastgele konum seç (buton alanı içinde kalacak şekilde).
-    const nextX = minX + Math.random() * Math.max(0, maxX - minX);
-    const nextY = minY + Math.random() * Math.max(0, maxY - minY);
-
-    setNoPosition({
-      x: clamp(nextX, minX, maxX),
-      y: clamp(nextY, minY, maxY),
-    });
-  }, []);
-
+  // Zaman kapsülü açıkken sayfa açıksa saati geldiğinde kendiliğinden açılsın.
   useEffect(() => {
-    if (!noIsDodging) return;
-    // Kaçma moduna geçince ölçüm sonrası güvenli konuma taşı.
-    const id = window.requestAnimationFrame(() => moveNoButton());
-    return () => window.cancelAnimationFrame(id);
-  }, [noIsDodging, noCount, noLabel, moveNoButton]);
-
-  useEffect(() => {
-    if (!noIsDodging) return;
-    const onResize = () => moveNoButton();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [moveNoButton, noIsDodging]);
+    if (capsuleUnlocked) return;
+    const id = window.setInterval(() => {
+      setCapsuleNowMs(Date.now());
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, [capsuleUnlocked]);
 
   useEffect(() => {
     return () => {
-      if (confettiFrameRef.current) {
-        cancelAnimationFrame(confettiFrameRef.current);
+      if (sparkFrameRef.current !== null) {
+        window.cancelAnimationFrame(sparkFrameRef.current);
       }
-      const audio = audioRef.current;
-      if (audio) {
-        try {
-          audio.pause();
-          audio.src = "";
-          audio.load();
-        } catch {
-          // Temizleme sırasında oluşabilecek tarayıcı hatalarını yoksay.
-        }
-        audioRef.current = null;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      if (calendarTimerRef.current !== null) {
+        window.clearTimeout(calendarTimerRef.current);
+      }
+      if (calendarUrlRef.current !== null) {
+        URL.revokeObjectURL(calendarUrlRef.current);
       }
     };
   }, []);
 
-  const launchConfetti = useCallback(() => {
-    const canvas = confettiCanvasRef.current;
+  const launchSoftCelebration = useCallback(() => {
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    const canvas = sparkCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = window.innerWidth;
     const height = window.innerHeight;
     canvas.width = Math.floor(width * dpr);
@@ -254,40 +320,40 @@ export default function App() {
     canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const colors = ["#fb7185", "#f472b6", "#fda4af", "#f9a8d4", "#c084fc", "#fbbf24", "#ffffff"];
-    const pieces: ConfettiPiece[] = [];
-    const total = 140;
-
-    for (let i = 0; i < total; i++) {
-      pieces.push({
-        x: width * 0.5 + (Math.random() - 0.5) * 120,
-        y: height * 0.35 + (Math.random() - 0.5) * 40,
-        vx: (Math.random() - 0.5) * 6,
-        vy: -Math.random() * 7 - 3,
-        size: 6 + Math.random() * 8,
-        color: colors[i % colors.length],
-        rotation: Math.random() * Math.PI * 2,
-        rotationSpeed: (Math.random() - 0.5) * 0.2,
-        shape: Math.random() > 0.35 ? "rect" : "heart",
-        life: 1,
-      });
-    }
-    confettiPiecesRef.current = pieces;
+    const pieces: SparkPiece[] = Array.from({ length: 44 }, (_, i) => ({
+      x: width * 0.5 + (Math.random() - 0.5) * width * 0.5,
+      y: height * 0.56 + (Math.random() - 0.5) * 80,
+      vx: (Math.random() - 0.5) * 1.6,
+      vy: -0.9 - Math.random() * 1.5,
+      size: 3 + Math.random() * 5,
+      color: SPARK_COLORS[i % SPARK_COLORS.length],
+      rotation: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.03,
+      heart: i % 3 === 0,
+    }));
 
     const start = performance.now();
-    const duration = 3200;
+    const duration = 4400;
 
-    const drawHeart = (x: number, y: number, size: number, color: string, rotation: number) => {
+    const drawHeart = (
+      x: number,
+      y: number,
+      size: number,
+      rotation: number,
+      color: string,
+      alpha: number
+    ) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rotation);
-      ctx.scale(size / 16, size / 16);
+      ctx.scale(size / 14, size / 14);
+      ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.moveTo(0, 4);
-      ctx.bezierCurveTo(0, -2, -10, -2, -10, 4);
-      ctx.bezierCurveTo(-10, 9, -4, 12, 0, 16);
-      ctx.bezierCurveTo(4, 12, 10, 9, 10, 4);
-      ctx.bezierCurveTo(10, -2, 0, -2, 0, 4);
+      ctx.moveTo(0, 3);
+      ctx.bezierCurveTo(0, -2, -8, -2, -8, 3);
+      ctx.bezierCurveTo(-8, 7, -3, 10, 0, 13);
+      ctx.bezierCurveTo(3, 10, 8, 7, 8, 3);
+      ctx.bezierCurveTo(8, -2, 0, -2, 0, 3);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
@@ -295,373 +361,515 @@ export default function App() {
     };
 
     const tick = (now: number) => {
-      const elapsed = now - start;
+      const progress = (now - start) / duration;
       ctx.clearRect(0, 0, width, height);
 
-      let alive = 0;
-      for (const p of confettiPiecesRef.current) {
-        p.vy += 0.12;
-        p.vx *= 0.995;
+      if (progress >= 1) {
+        sparkFrameRef.current = null;
+        return;
+      }
+
+      const fade = progress < 0.2 ? progress / 0.2 : 1 - (progress - 0.2) / 0.8;
+
+      for (const p of pieces) {
         p.x += p.vx;
         p.y += p.vy;
-        p.rotation += p.rotationSpeed;
-        p.life = 1 - elapsed / duration;
+        p.vy += 0.002;
+        p.rotation += p.spin;
+        const alpha = Math.max(0, Math.min(1, fade)) * 0.55;
 
-        if (p.y < height + 40 && p.life > 0) {
-          alive++;
-          ctx.globalAlpha = Math.max(0, p.life);
-          if (p.shape === "rect") {
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.rotation);
-            ctx.fillStyle = p.color;
-            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
-            ctx.restore();
-          } else {
-            drawHeart(p.x, p.y, p.size, p.color, p.rotation);
-          }
+        if (p.heart) {
+          drawHeart(p.x, p.y, p.size * 1.8, p.rotation, p.color, alpha);
+        } else {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.restore();
         }
       }
-      ctx.globalAlpha = 1;
 
-      if (elapsed < duration && alive > 0) {
-        confettiFrameRef.current = requestAnimationFrame(tick);
-      } else {
-        ctx.clearRect(0, 0, width, height);
-        confettiPiecesRef.current = [];
-        confettiFrameRef.current = null;
-      }
+      sparkFrameRef.current = window.requestAnimationFrame(tick);
     };
 
-    if (confettiFrameRef.current) {
-      cancelAnimationFrame(confettiFrameRef.current);
+    if (sparkFrameRef.current !== null) {
+      window.cancelAnimationFrame(sparkFrameRef.current);
     }
-    confettiFrameRef.current = requestAnimationFrame(tick);
+    sparkFrameRef.current = window.requestAnimationFrame(tick);
   }, []);
 
-  const handleNoClick = () => {
-    handleFirstInteraction();
-    const next = noCount + 1;
-    setNoCount(next);
-    if (next >= 2) {
-      // İlk tıklamalardan sonra kaçmaya başlasın.
-      setNoIsDodging(true);
-      window.requestAnimationFrame(() => moveNoButton());
-    }
-  };
+  const handleNoClick = useCallback(() => {
+    if (isFinalStage) return;
+    setNoCount((prev) => prev + 1);
+  }, [isFinalStage]);
 
-  const handleYesClick = () => {
-    handleFirstInteraction();
+  const handleYesClick = useCallback(() => {
     setYesPressed(true);
-    launchConfetti();
-  };
+    setSceneOnly(false);
+    setCapsuleNowMs(Date.now());
+    launchSoftCelebration();
+  }, [launchSoftCelebration]);
 
-  const handleReset = () => {
-    setNoCount(0);
+  const handleBackToQuestion = useCallback(() => {
     setYesPressed(false);
-    setNoIsDodging(false);
-    setNoPosition({ x: 12, y: 24 });
-  };
+    setSceneOnly(false);
+    setNoCount(0);
+    setCopyStatus("idle");
+    setCapsuleOpen(false);
+    setCapsuleNudge(false);
+    setCalendarStatus("idle");
+  }, []);
+
+  const handleCopyLink = useCallback(async () => {
+    const url = window.location.href;
+    let success = false;
+
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await Promise.race([
+          navigator.clipboard.writeText(url),
+          new Promise<never>((_, reject) =>
+            window.setTimeout(() => reject(new Error("timeout")), 1500)
+          ),
+        ]);
+        success = true;
+      } catch {
+        success = false;
+      }
+    }
+
+    if (!success) {
+      try {
+        const input = document.createElement("textarea");
+        input.value = url;
+        input.setAttribute("readonly", "");
+        input.style.position = "fixed";
+        input.style.top = "0";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        success = document.execCommand("copy");
+        document.body.removeChild(input);
+      } catch {
+        success = false;
+      }
+    }
+
+    setCopyStatus(success ? "ok" : "fail");
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    if (success) {
+      copyTimerRef.current = window.setTimeout(() => setCopyStatus("idle"), 2600);
+    }
+  }, []);
+
+  const handleDownloadCalendar = useCallback(() => {
+    try {
+      const ics = buildMeetingIcs();
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+
+      if (calendarUrlRef.current !== null) {
+        URL.revokeObjectURL(calendarUrlRef.current);
+      }
+      const url = URL.createObjectURL(blob);
+      calendarUrlRef.current = url;
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "beril-bulusma.ics";
+      link.style.position = "fixed";
+      link.style.left = "-9999px";
+      document.body.appendChild(link);
+      link.click();
+      window.setTimeout(() => link.remove(), 1500);
+
+      setCalendarStatus("ok");
+    } catch {
+      setCalendarStatus("fail");
+    }
+
+    if (calendarTimerRef.current !== null) window.clearTimeout(calendarTimerRef.current);
+    calendarTimerRef.current = window.setTimeout(() => setCalendarStatus("idle"), 4000);
+  }, []);
+
+  const toggleMusic = useCallback(async () => {
+    const audio = setupAudio();
+    if (audio.paused) {
+      shouldAutoPlayRef.current = true;
+      setMusicAvailable(true);
+      await playMusic();
+    } else {
+      shouldAutoPlayRef.current = false;
+      audio.pause();
+      setIsMusicOn(false);
+    }
+  }, [playMusic, setupAudio]);
 
   return (
-    <div
-      className={`relative min-h-screen overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-8${yesPressed ? " celebrating" : ""}`}
-    >
-      {/* Arka plan: aurora ışıkları, "Beril" deseni, bokeh, kalpler ve parıltılar */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        {AURORA_ITEMS.map((item) => (
-          <div
-            key={`a-${item.id}`}
-            className="aurora-blob"
-            style={
-              {
-                left: item.left,
-                top: item.top,
-                width: `${item.size}px`,
-                height: `${item.size}px`,
-                "--blob-color": `var(${item.blob})`,
-                "--aurora-duration": `${item.duration}s`,
-                "--aurora-delay": `${item.delay}s`,
-              } as CSSProperties
-            }
-          />
-        ))}
+    <div className="relative min-h-[100dvh] w-full overflow-x-hidden">
+      <EyesBackground noCount={noCount} calm={yesPressed} />
 
-        <div className="star-field" />
+      {/* Üst kontroller */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-2 p-3 sm:p-4">
+        <div className="pointer-events-auto rounded-full border border-white/10 bg-[#141018]/60 px-2.5 py-1.5 text-[11px] text-[#cbbdb3] backdrop-blur-md sm:px-3 sm:text-xs">
+          24.12.2026
+        </div>
 
-        {BOKEH_ITEMS.map((item) => (
-          <span
-            key={`b-${item.id}`}
-            className="bokeh-orb decor-hide-mobile"
-            style={
-              {
-                left: `${item.left}%`,
-                top: `${item.top}%`,
-                width: `${item.size}px`,
-                height: `${item.size}px`,
-                "--bokeh-duration": `${item.duration}s`,
-                "--bokeh-delay": `${item.delay}s`,
-              } as CSSProperties
-            }
-          />
-        ))}
-
-        {NAME_ITEMS.map((item) => (
-          <span
-            key={item.id}
-            className={`name-float${item.id % 3 === 0 ? " name-outline" : ""}`}
-            style={{
-              left: `${item.left}%`,
-              fontSize: `${item.size}px`,
-              animationDuration: `${item.duration}s`,
-              animationDelay: `${item.delay}s`,
-            }}
-          >
-            Beril
-          </span>
-        ))}
-
-        <div className="soft-vignette absolute inset-0" />
-
-        {SPARKLE_ITEMS.map((item) => (
-          <span
-            key={`s-${item.id}`}
-            className={`sparkle-float${item.id % 4 === 0 ? " decor-hide-mobile" : ""}`}
-            style={{
-              left: `${item.left}%`,
-              top: `${item.top}%`,
-              fontSize: `${item.size}px`,
-              animationDuration: `${item.duration}s`,
-              animationDelay: `${item.delay}s`,
-            }}
-          >
-            {item.symbol}
-          </span>
-        ))}
-
-        {HEART_ITEMS.map((item) => (
-          <span
-            key={`h-${item.id}`}
-            className="heart-float"
-            style={{
-              left: `${item.left}%`,
-              fontSize: `${item.size}px`,
-              animationDuration: `${item.duration}s`,
-              animationDelay: `${item.delay}s`,
-            }}
-          >
-            ♥
-          </span>
-        ))}
-      </div>
-
-      {/* Tema seçici */}
-      <div
-        className="theme-btn fixed left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 shadow-md sm:left-4 sm:top-4 sm:gap-2 sm:px-3"
-        role="group"
-        aria-label="Arka plan teması seç"
-      >
-        <span className="hidden text-[11px] font-semibold tracking-wide sm:inline">
-          Tema
-        </span>
-        {THEMES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTheme(item.id)}
-            aria-label={`${item.label} temasına geç`}
-            aria-pressed={theme === item.id}
-            title={item.label}
-            className={`h-5 w-5 rounded-full border-2 transition-transform duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-current sm:h-6 sm:w-6 ${
-              theme === item.id ? "scale-110 border-current shadow-sm" : "border-transparent opacity-75 hover:opacity-100"
-            }`}
-            style={{ background: item.swatch }}
-          />
-        ))}
-      </div>
-
-      {/* Müzik kontrolü */}
-      <div className="fixed right-3 top-3 z-30 sm:right-4 sm:top-4">
-        <button
-          type="button"
-          onClick={toggleMusic}
-          className="music-btn inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold shadow-md transition hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-current sm:px-4 sm:text-sm"
-          aria-label={isMusicOn ? "Müziği kapat" : "Müziği aç"}
-          title={musicReady ? (isMusicOn ? "Müziği kapat" : "Müziği aç") : "Müzik dosyası bulunamadı"}
+        <div
+          data-music-control
+          className="control-panel pointer-events-auto w-[164px] rounded-2xl p-2 shadow-lg sm:w-[192px] sm:p-2.5"
         >
-          <span aria-hidden="true" className="text-base leading-none">
-            {isMusicOn ? "♫" : "♪"}
-          </span>
-          <span>{isMusicOn ? "Müziği Kapat" : "Müziği Aç"}</span>
-        </button>
-        {!musicReady && (
-          <p className="music-error mt-2 max-w-[220px] rounded-lg px-2 py-1 text-right text-[11px] leading-relaxed shadow-sm">
-            Müzik şu an açılamadı. İstersen biraz sonra tekrar deneyebilirsin.
-          </p>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={toggleMusic}
+            className="flex w-full items-center justify-between gap-2 rounded-xl px-1 py-0.5 text-left text-xs font-medium text-[#efe6de] transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c] sm:text-[13px]"
+            aria-label={isMusicOn ? "Müziği kapat" : "Müziği aç"}
+            aria-pressed={isMusicOn}
+            title={isMusicOn ? "Müziği kapat" : "Müziği aç"}
+          >
+            <span className="flex items-center gap-2">
+              <span
+                className="flex h-3.5 w-3 items-end justify-center gap-[2px]"
+                aria-hidden="true"
+              >
+                {isMusicOn ? (
+                  <>
+                    <span className="eq-bar" />
+                    <span className="eq-bar" />
+                    <span className="eq-bar" />
+                  </>
+                ) : (
+                  <span className="text-xs leading-none text-[#b9aca2]">♪</span>
+                )}
+              </span>
+              <span>
+                {isMusicOn
+                  ? volume === 0
+                    ? "Sessizde"
+                    : "Müzik açık"
+                  : musicAvailable
+                    ? "Müziği aç"
+                    : "Tekrar dene"}
+              </span>
+            </span>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5 shrink-0 text-[#b9aca2]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M11 5 6 9H2v6h4l5 4V5z" />
+              {isMusicOn ? (
+                <>
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                  <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+                </>
+              ) : (
+                <path d="m16 9 5 6m0-6-5 6" />
+              )}
+            </svg>
+          </button>
+
+          <label className="mt-1.5 flex items-center gap-2 px-1 text-[10px] text-[#b9aca2]">
+            <span>Ses</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              onChange={(event) => {
+                const next = clamp(Number(event.target.value), 0, 1);
+                setVolume(next);
+              }}
+              className="volume-slider w-full"
+              aria-label="Ses seviyesi"
+            />
+            <span className="w-7 text-right tabular-nums">{Math.round(volume * 100)}</span>
+          </label>
+
+          {!musicAvailable && (
+            <p className="mt-1 px-1 text-[10px] leading-tight text-[#e2a49c]">
+              Dosya şu an açılamadı.
+            </p>
+          )}
+        </div>
+      </header>
+
+      {/* Sahne modu: kartı kaldırıp arka planı izleme */}
+      {sceneOnly && (
+        <div className="fixed inset-0 z-20 flex items-end justify-center p-5">
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setSceneOnly(false)}
+            className="btn-quiet rounded-full px-5 py-2.5 text-sm shadow-lg backdrop-blur-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
+          >
+            Karta dön
+          </button>
+        </div>
+      )}
 
       {/* Ana içerik */}
-      <main className="relative z-10 mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-3xl items-center justify-center pt-16 sm:min-h-[calc(100dvh-4rem)] sm:pt-12">
-        <div className="glass-card pop-in relative w-full overflow-visible rounded-[1.75rem] px-4 py-6 text-center sm:rounded-[2rem] sm:px-10 sm:py-10">
-          <p className="mb-3 inline-flex max-w-full items-center justify-center gap-2 rounded-full badge-pill px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] shadow-sm sm:text-xs sm:tracking-[0.2em]">
-            <span aria-hidden="true">♥</span>
-            <span>Beril&apos;e kalpten bir soru</span>
-          </p>
-          <p className="mb-2 text-xs font-medium muted-copy">
-            {isMusicOn ? "Arka planda bizim şarkımız çalıyor." : "İstersen sağ üstten müziği açabilirsin."}
-          </p>
+      {!sceneOnly && (
+        <main className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[620px] flex-col items-center justify-center px-3 pb-8 pt-28 sm:px-6 sm:pb-10 sm:pt-32">
+          <section className="glass-card fade-up w-full max-w-[540px] rounded-[26px] px-5 py-6 text-center sm:px-9 sm:py-9">
+            {yesPressed ? (
+              <div className="flex flex-col items-center">
+                <p className="mb-3 text-xs font-medium tracking-[0.18em] text-[#d8a39b] uppercase">
+                  Cevabın: Evet
+                </p>
+                <h1 className="mb-3 text-[1.65rem] font-semibold leading-snug text-[#f6efe9] sm:text-4xl">
+                  Ben de seni seviyorum, Beril.
+                </h1>
+                <p className="mb-6 max-w-md text-sm leading-relaxed text-[#d3c6bc] sm:text-base">
+                  24 Aralık gecesi aklıma düşüp çıkmayan cevaptı. Bunu söylemen iyi geldi.
+                </p>
 
-          {yesPressed ? (
-            <div className="mx-auto flex max-w-xl flex-col items-center">
-              <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full icon-circle text-4xl shadow-inner sm:h-24 sm:w-24 sm:text-5xl">
-                <span aria-hidden="true">💖</span>
-              </div>
-              <h1 className="mb-3 text-[2rem] font-extrabold leading-tight page-title [text-wrap:balance] sm:text-5xl">
-                Biliyordum! Ben de seni çok seviyorum, Beril!
-              </h1>
-              <p className="mb-5 text-[15px] leading-relaxed body-copy sm:text-lg">
-                Bu &quot;evet&quot;, kalbimin en sevdiği cevap oldu. Gülüşün günümü aydınlatıyor,
-                varlığın dünyamı güzelleştiriyor. Seninle her şey daha anlamlı.
-              </p>
-              <div className="mb-6 w-full rounded-2xl letter-box px-4 py-4 text-sm shadow-sm sm:px-5 sm:text-base">
-                <p className="font-medium">İyi ki varsın, iyi ki kalbimdesin. 💌</p>
-                <p className="mt-1 muted-copy">Hadi bu güzel anı birlikte kutlayalım.</p>
-              </div>
+                <p className="mb-3 text-xs text-[#b5a89f]">Tanışalı şu kadar oldu:</p>
+                <MeetCounter variant="blocks" className="mb-5" />
 
-              <div
-                className="cute-scene cute-scene--kiss mb-6"
-                role="img"
-                aria-label="Sarılan iki sevimli ayıcık ve kalpler"
-              >
-                <span className="cute-scene__main" aria-hidden="true">🧸</span>
-                <span className="cute-scene__prop" aria-hidden="true">💖</span>
-                <span className="cute-scene__heart cute-scene__heart--1" aria-hidden="true">♥</span>
-                <span className="cute-scene__heart cute-scene__heart--2" aria-hidden="true">♥</span>
-                <span className="cute-scene__heart cute-scene__heart--3" aria-hidden="true">✦</span>
-              </div>
+                {/* Zaman kapsülü */}
+                <div className="mb-3 w-full rounded-2xl border border-white/[0.09] bg-white/[0.03] px-4 py-3 text-left">
+                  {capsuleUnlocked ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCapsuleOpen((prev) => !prev)}
+                        aria-expanded={capsuleOpen}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="h-4 w-4 shrink-0 text-[#e0a097]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect x="3" y="5" width="18" height="14" rx="2" />
+                            <path d="m3 7 9 6 9-6" />
+                          </svg>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-medium text-[#efe6de]">{CAPSULE_LABEL}</span>
+                            <span className="block text-[11px] text-[#bfb1a7]">
+                              {capsuleOpen ? "Kapatmak için dokun" : "Açmak için dokun"}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-[#d4847c]/15 px-2.5 py-0.5 text-[10px] text-[#e8b4a6]">
+                          {capsuleOpen ? "Açık" : "Hazır"}
+                        </span>
+                      </button>
+                      {capsuleOpen && (
+                        <p className="fade-up mt-3 border-t border-white/[0.08] pt-3 text-sm leading-relaxed text-[#ece3dc]">
+                          {CAPSULE_MESSAGE}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCapsuleNudge(true)}
+                        aria-expanded={capsuleNudge}
+                        className="flex w-full items-center justify-between gap-3 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="h-4 w-4 shrink-0 text-[#b9aca2]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect x="5" y="11" width="14" height="10" rx="2" />
+                            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                          </svg>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-medium text-[#d8cec6]">{CAPSULE_LABEL}</span>
+                            <span className="block text-[11px] text-[#bfb1a7]">
+                              {getCapsuleRemainingText(capsuleNowMs)}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] text-[#b5a89f]">
+                          Kapalı
+                        </span>
+                      </button>
+                      {capsuleNudge && (
+                        <p className="mt-2.5 text-[11px] leading-snug text-[#d8a39b]" role="status">
+                          Saati gelmeden açılmıyor. Açılacağı zaman: {CAPSULE_DATE_LABEL}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
 
-              <div className="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+                {/* Takvime ekle */}
+                <div className="mb-5 w-full text-left">
+                  <button
+                    type="button"
+                    onClick={handleDownloadCalendar}
+                    className="btn-quiet flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c] active:scale-[0.99]"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4 shrink-0 text-[#e0a097]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="5" width="18" height="16" rx="2" />
+                      <path d="M16 3v4M8 3v4M3 11h18" />
+                    </svg>
+                    <span>Buluşmayı takvime ekle</span>
+                  </button>
+                  <div className="mt-1.5 text-center text-[11px] text-[#c2b4aa]" aria-live="polite">
+                    {calendarStatus === "ok"
+                      ? "Takvim dosyası indirildi. Takvim uygulamasında açabilirsin."
+                      : calendarStatus === "fail"
+                        ? "Dosya indirilemedi. Tarayıcı indirmelere izin vermiyor olabilir."
+                        : MEETING_DATE_LABEL}
+                  </div>
+                </div>
+
+                <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="btn-yes w-full rounded-2xl px-4 py-3 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e8b4a6] active:scale-[0.99]"
+                  >
+                    {copyStatus === "ok" ? "Bağlantı kopyalandı" : "Bağlantıyı kopyala"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBackToQuestion}
+                    className="btn-quiet w-full rounded-2xl px-4 py-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c] active:scale-[0.99]"
+                  >
+                    Soruyu tekrar göster
+                  </button>
+                </div>
+
+                {copyStatus === "fail" && (
+                  <div className="mt-3 w-full text-left" role="status">
+                    <p className="mb-1.5 text-xs text-[#e2a49c]">
+                      Tarayıcı otomatik kopyalamaya izin vermedi. Bağlantı hazır, kopyalayabilirsin:
+                    </p>
+                    <input
+                      ref={manualUrlRef}
+                      type="text"
+                      readOnly
+                      value={typeof window !== "undefined" ? window.location.href : ""}
+                      onFocus={(event) => event.currentTarget.select()}
+                      className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-[#efe6de] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
+                      aria-label="Sayfa bağlantısı"
+                    />
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={launchConfetti}
-                  className="w-full rounded-full btn-primary px-5 py-3 text-sm font-semibold shadow-md transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.99] sm:w-auto"
+                  onClick={() => setSceneOnly(true)}
+                  className="mt-5 text-xs text-[#bfb1a7] underline decoration-white/20 underline-offset-4 transition hover:text-[#f3ece6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
                 >
-                  Kutlamayı Tekrarla
-                </button>
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="w-full rounded-full btn-ghost px-5 py-3 text-sm font-semibold shadow-sm transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.99] sm:w-auto"
-                >
-                  Başa Dön
+                  Sadece gözleri izle
                 </button>
               </div>
-            </div>
-          ) : (
-            <div className="mx-auto flex max-w-xl flex-col items-center">
-              <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full icon-circle text-4xl shadow-inner sm:h-24 sm:w-24 sm:text-5xl">
-                <span aria-hidden="true">💗</span>
-              </div>
+            ) : (
+              <div className="flex flex-col items-center">
+                <p className="mb-2.5 text-xs font-medium tracking-[0.18em] text-[#d8a39b] uppercase">
+                  Beril’e
+                </p>
+                <h1 className="mb-3 text-[1.65rem] font-semibold leading-snug text-[#f6efe9] sm:text-[2.3rem]">
+                  Beril, beni seviyor musun?
+                </h1>
+                <p className="mb-5 max-w-sm text-sm leading-relaxed text-[#cfc2b8] sm:text-[15px]">
+                  Uzun bir giriş yapmayacağım. Aklımdan çıkmıyor, sormak istedim.
+                </p>
 
-              <h1 className="mb-3 text-[2rem] font-extrabold leading-tight page-title [text-wrap:balance] sm:text-5xl">
-                Beril, beni seviyor musun?
-              </h1>
-              <p className="mb-6 max-w-md text-[15px] leading-relaxed body-copy sm:text-base">
-                Küçük bir itiraf: Seni çok önemsiyorum. Şimdi cesaretimi toplayıp soruyorum...
-                Cevabın kalbimi çok mutlu edecek.
-              </p>
+                <div className="mb-5 w-full border-y border-white/[0.08] py-2.5">
+                  <MeetCounter variant="line" />
+                </div>
 
-              <div
-                className="cute-scene cute-scene--roses mb-5 sm:mb-6"
-                role="img"
-                aria-label="Elinde güller tutan sevimli ayıcık"
-              >
-                <span className="cute-scene__main" aria-hidden="true">🧸</span>
-                <span className="cute-scene__prop" aria-hidden="true">🌹</span>
-                <span className="cute-scene__heart cute-scene__heart--1" aria-hidden="true">♥</span>
-                <span className="cute-scene__heart cute-scene__heart--2" aria-hidden="true">♥</span>
-                <span className="cute-scene__heart cute-scene__heart--3" aria-hidden="true">✦</span>
-              </div>
-
-              <div className="w-full px-1">
-                <div className="flex w-full flex-wrap items-center justify-center gap-3 sm:gap-4">
+                <div className="flex w-full flex-col items-center">
                   <button
                     type="button"
                     onClick={handleYesClick}
-                    className="soft-pulse z-10 max-w-full rounded-2xl btn-yes px-6 py-3 font-bold shadow-lg transition duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.99]"
+                    className="btn-yes max-w-full rounded-2xl px-8 py-3 font-semibold transition-transform duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e8b4a6] active:scale-[0.98]"
                     style={{
                       fontSize: `${yesFontSize}px`,
                       transform: `scale(${yesScale})`,
-                      transformOrigin: "center top",
                     }}
-                    aria-label="Evet, seni seviyorum"
                   >
-                    Evet!
+                    Evet
                   </button>
 
-                  {!noIsDodging && (
+                  <div
+                    ref={actionAreaRef}
+                    className="relative mt-3 h-[108px] w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]"
+                  >
                     <button
                       ref={noButtonRef}
                       type="button"
                       onClick={handleNoClick}
-                      className="max-w-full whitespace-normal break-words rounded-2xl btn-no px-5 py-3 text-base font-bold leading-snug shadow-md transition duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.99]"
-                      aria-label={`Hayır cevabı: ${noLabel}`}
-                    >
-                      {noLabel}
-                    </button>
-                  )}
-                </div>
-
-                <div
-                  ref={actionAreaRef}
-                  className={`relative mt-3 w-full ${noIsDodging ? "min-h-[150px] sm:min-h-[130px]" : "min-h-[0px]"}`}
-                >
-                  {noIsDodging && (
-                    <button
-                      ref={noButtonRef}
-                      type="button"
-                      onClick={handleNoClick}
-                      onMouseEnter={moveNoButton}
-                      onTouchStart={moveNoButton}
-                      onPointerDown={(e) => {
-                        if (e.pointerType !== "mouse") moveNoButton();
+                      onPointerEnter={(event) => {
+                        if (
+                          event.pointerType === "mouse" &&
+                          noCount >= 1 &&
+                          !isFinalStage
+                        ) {
+                          moveNoButton();
+                        }
                       }}
-                      className="absolute z-20 max-w-[calc(100%-16px)] whitespace-normal break-words rounded-2xl btn-no px-4 py-3 text-sm font-bold leading-snug shadow-md transition-[left,top,filter,transform] duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-current active:scale-[0.99] sm:px-5 sm:text-base"
+                      className="btn-no absolute max-w-full whitespace-nowrap rounded-2xl px-5 py-2.5 text-sm font-medium transition-[left,top,background-color] duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
                       style={{
                         left: `${noPosition.x}px`,
                         top: `${noPosition.y}px`,
+                        maxWidth: "calc(100% - 12px)",
                       }}
-                      aria-label={`Hayır cevabı: ${noLabel}`}
+                      aria-label={`Hayır: ${noLabel}`}
                     >
                       {noLabel}
                     </button>
+                  </div>
+                </div>
+
+                <div className="mt-3 min-h-[3.2rem] w-full px-1" aria-live="polite">
+                  {noNote && <p className="text-sm leading-snug text-[#d3c6bc]">{noNote}</p>}
+                  {isFinalStage && (
+                    <p className="mt-1 text-xs text-[#a99c92]">{NO_FINAL_SUBNOTE}</p>
                   )}
                 </div>
               </div>
+            )}
+          </section>
 
-              <p className="mt-2 min-h-[1.25rem] px-2 text-xs leading-relaxed muted-copy sm:text-sm" aria-live="polite">
-                {noCount === 0
-                  ? "Küçük bir ipucu: “Evet” butonu çok sevimli görünüyor."
-                  : `"Hayır" butonu biraz utangaç galiba... (${noCount}. deneme)`}
-              </p>
-            </div>
-          )}
-        </div>
-      </main>
-
-      <footer className="relative z-10 mt-4 pb-2 text-center text-xs muted-copy">
-        Beril için sevgiyle hazırlandı.
-      </footer>
+          <footer className="mt-4 text-center text-[11px] text-[#d6cbc2] drop-shadow">
+            Beril için hazırlandı.
+          </footer>
+        </main>
+      )}
 
       <canvas
-        ref={confettiCanvasRef}
+        ref={sparkCanvasRef}
         className="pointer-events-none fixed inset-0 z-20"
         aria-hidden="true"
       />
     </div>
   );
 }
-
-
-

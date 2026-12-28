@@ -1,16 +1,14 @@
-# Beril, Beni Seviyor Musun? 💗
+# Beril, Beni Seviyor Musun?
 
-Beril için hazırlanmış, tek sayfalık romantik bir sürpriz. React + Vite + Tailwind + TypeScript ile geliştirildi; harici görsel bağımlılığı yok, müzik ve tüm görseller proje içinde.
+Beril için hazırlanmış tek sayfalık bir sürpriz. React + Vite + Tailwind + TypeScript.
 
 ## Özellikler
 
-- **Tamamen Türkçe** ve doğrudan Beril'e hitap eden içerik
-- **3 değiştirilebilir tema:** Pembe Rüya, Yıldızlı Gece, Altın Şafak (seçim tarayıcıda saklanır)
-- Arka planda süzülen **"Beril"** yazıları, aurora ışıkları, bokeh, kalpler ve parıltılar
-- "Hayır" bastıkça büyüyen "Evet" ve kart içinde kaçan "Hayır" butonu (mobil uyumlu)
-- Kutlama ekranı: canvas ile konfeti + kalp yağmuru, "Kutlamayı Tekrarla" ve "Başa Dön"
-- Arka plan müziği: `public/music.mp3`, sağ üstten aç/kapat, ilk etkileşimde otomatik başlatma, döngü, yumuşak ses seviyesi
-- Mobil ve masaüstü optimization, `prefers-reduced-motion` desteği
+- Arka planda `public/eyes.jpg` üzerine kurulu göz katmanı: yumuşak geçişli parlak görüntü, parallax, dokunma/kaydırma tepkisi ve "Hayır" sayısına bağlı çok ince gerilim (`prefers-reduced-motion` destekli)
+- 24 Aralık 2026, 21.32 (`+03:00`) baz alınarak saniyelik canlı tanışma sayacı
+- Samimi Türkçe "Hayır" notları, sınırlar içinde kalan ve mobilde tıklanabilir kalan kaçan "Hayır" düğmesi
+- "Evet" ekranı: tanışma sayacı, zaman kapsülü (saati gelince açılan not), `.ics` buluşma takvimi indirme, bağlantı kopyalama, soruyu tekrar gösterme ve "Sadece gözleri izle" modu
+- `public/music.mp3` arka plan müziği: ilk etkileşimde başlama, aç/kapat, ses seviyesi ve durum göstergesi
 
 ## Yerel çalıştırma
 
@@ -19,23 +17,22 @@ pnpm install
 pnpm dev
 ```
 
-Üretim derlemesi ve kontrol:
+Kontrol ve üretim derlemesi:
 
 ```bash
-pnpm build
-pnpm lint
+pnpm exec tsc --noEmit
+pnpm run build
 ```
 
 ## GitHub Pages'e Yayınlama
 
-Proje **göreli yollar** (`base: "./"`) ve `.nojekyll` ile hazırlandığı için repo adı ne olursa olsun çalışır.
+Proje göreli yollar (`base: "./"`) ve `.nojekyll` ile hazırlandığı için repo adı ne olursa olsun çalışır.
 
 ### Yöntem 1 — Otomatik (önerilen)
 
-1. GitHub'da yeni bir repo oluştur ve bu dosyaları `main` dalına yükle.
+1. Dosyaları GitHub reposunun `main` dalına yükle.
 2. Repo → **Settings → Pages → Build and deployment** bölümünde **Source: GitHub Actions** seç.
-3. `.github/workflows/deploy.yml` her `push`'ta otomatik derleyip yayınlar.
-4. Link: `https://<kullanici>.github.io/<repo-adi>/`
+3. `.github/workflows/deploy.yml` her push'ta otomatik derleyip yayınlar.
 
 ### Yöntem 2 — `gh-pages` dalı ile
 
@@ -46,16 +43,10 @@ pnpm deploy
 
 Ardından **Settings → Pages → Source: Deploy from a branch → `gh-pages` / `/ (root)`** seç.
 
-## Müziği Değiştirme
+## Dosyaları Değiştirme
 
-`public/music.mp3` dosyasını kendi MP3 dosyanla değiştirmen yeterli. Dosya yoksa uygulama sessizce ve hatasız devam eder.
-
-## Klasörler
-
-- `src/App.tsx` — tüm etkileşim, içerik, müzik, kutlama ve tema mantığı
-- `src/index.css` — tema değişkenleri, arka plan katmanları ve animasyonlar
-- `index.html` — Türkçe başlık ve meta bilgileri
-- `public/music.mp3`, `public/favicon.svg`, `public/.nojekyll` — statik dosyalar
-- `.github/workflows/deploy.yml` — otomatik GitHub Pages yayını
-
-Beril için sevgiyle hazırlandı. 💌
+- Göz görselini değiştirmek için `public/eyes.jpg` dosyasını değiştir.
+- Müziği değiştirmek için `public/music.mp3` dosyasını değiştir.
+- Tanışma tarihini değiştirmek için `src/components/MeetCounter.tsx` içindeki `MET_AT_ISO` sabitini güncelle.
+- Buluşma takvimi tarih/saat/yer bilgisini değiştirmek için `src/data/calendarPlan.ts` içindeki `MEETING_*` sabitlerini güncelle.
+- Zaman kapsülünün açılacağı tarihi ve mesajı değiştirmek için `src/data/capsule.ts` içindeki `CAPSULE_*` sabitlerini güncelle.
