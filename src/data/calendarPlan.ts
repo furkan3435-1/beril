@@ -1,10 +1,29 @@
-// Buluşma planı ayarları: tarih/saat ve yeri buradan değiştirebilirsin.
-// Saat dilimi Türkiye (+03:00) baz alınır; telefonlarda yerel saate doğru çevrilir.
+// Buluşma planı: günü, saati ve yeri sayfada Beril seçer.
+// Buradaki varsayılan değer yalnızca kutucukta önceden dolu görünecek öneridir; o değiştirebilir.
+export const DEFAULT_MEETING_LOCAL = "2027-01-02T19:30"; // datetime-local biçimi (YYYY-AA-GGTHH:dd)
+export const MEETING_DURATION_MINUTES = 120; // Buluşma kaç saat sürecek (takvimdeki bitiş saati)
 export const MEETING_TITLE = "Beril ile buluşma";
-export const MEETING_START_ISO = "2027-01-02T19:30:00+03:00";
-export const MEETING_END_ISO = "2027-01-02T21:30:00+03:00";
-export const MEETING_LOCATION = ""; // Örn: "Moda, Kadıköy" yazabilirsin; boşsa yer alanı eklenmez.
-export const MEETING_DESCRIPTION = "Buluşma sözü verildi. Yeri ve detayları birlikte konuşacağız.";
+export const MEETING_DESCRIPTION = "Yeni yılın ilk buluşması. Günü ve saati Beril seçti.";
+
+export function parseMeetingLocal(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  // 31 Şubat gibi taşan tarihleri de ele (datetime-local normalde engeller ama elle girilme ihtimaline karşı).
+  const [datePart, timePart] = value.split("T");
+  const [y, m, d] = datePart.split("-").map(Number);
+  const [hh, mm] = timePart.slice(0, 5).split(":").map(Number);
+  if (
+    date.getFullYear() !== y ||
+    date.getMonth() + 1 !== m ||
+    date.getDate() !== d ||
+    date.getHours() !== hh ||
+    date.getMinutes() !== mm
+  ) {
+    return null;
+  }
+  return date;
+}
 
 function toIcsUtc(date: Date): string {
   return date
@@ -50,7 +69,10 @@ function foldLine(line: string): string {
   return out.join("\r\n ");
 }
 
-export function buildMeetingIcs(): string {
+export function buildMeetingIcs(start: Date, place: string): string {
+  const end = new Date(start.getTime() + MEETING_DURATION_MINUTES * 60_000);
+  const location = place.trim();
+
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -58,21 +80,21 @@ export function buildMeetingIcs(): string {
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:beril-bulusma-${toIcsUtc(new Date(MEETING_START_ISO))}@local`,
+    `UID:beril-bulusma-${toIcsUtc(start)}@beril`,
     `DTSTAMP:${toIcsUtc(new Date())}`,
-    `DTSTART:${toIcsUtc(new Date(MEETING_START_ISO))}`,
-    `DTEND:${toIcsUtc(new Date(MEETING_END_ISO))}`,
+    `DTSTART:${toIcsUtc(start)}`,
+    `DTEND:${toIcsUtc(end)}`,
     `SUMMARY:${escapeIcsText(MEETING_TITLE)}`,
     `DESCRIPTION:${escapeIcsText(MEETING_DESCRIPTION)}`,
   ];
 
-  if (MEETING_LOCATION.trim()) {
-    lines.push(`LOCATION:${escapeIcsText(MEETING_LOCATION)}`);
+  if (location) {
+    lines.push(`LOCATION:${escapeIcsText(location)}`);
   }
 
   lines.push(
     "BEGIN:VALARM",
-    "TRIGGER:-PT2H",
+    "TRIGGER:-PT1H",
     "ACTION:DISPLAY",
     `DESCRIPTION:${escapeIcsText(MEETING_TITLE)}`,
     "END:VALARM",
@@ -83,16 +105,15 @@ export function buildMeetingIcs(): string {
   return `${lines.map(foldLine).join("\r\n")}\r\n`;
 }
 
-export function getMeetingDateLabel(): string {
+export function formatMeetingLabel(date: Date): string {
   const parts = new Intl.DateTimeFormat("tr-TR", {
-    timeZone: "Europe/Istanbul",
     day: "numeric",
     month: "long",
     weekday: "long",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  }).formatToParts(new Date(MEETING_START_ISO));
+  }).formatToParts(date);
 
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${get("day")} ${get("month")} ${get("weekday")} · ${get("hour")}.${get("minute")}`;

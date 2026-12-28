@@ -9,8 +9,10 @@ import {
   getNoNote,
 } from "./data/noNotes";
 import {
+  DEFAULT_MEETING_LOCAL,
   buildMeetingIcs,
-  getMeetingDateLabel,
+  formatMeetingLabel,
+  parseMeetingLocal,
 } from "./data/calendarPlan";
 import {
   CAPSULE_LABEL,
@@ -33,16 +35,34 @@ type SparkPiece = {
 };
 
 type CopyStatus = "idle" | "ok" | "fail";
+type CalendarStatus = "idle" | "ok" | "fail" | "invalid" | "past";
 
 const DEFAULT_VOLUME = 0.45;
 const ARENA_PAD = 6;
 const SPARK_COLORS = ["#e8b4a6", "#d4847c", "#f0d9c8", "#c98a8a", "#e6c79c"];
-const MEETING_DATE_LABEL = getMeetingDateLabel();
 const CAPSULE_DATE_LABEL = getCapsuleDateLabel();
 const CAPSULE_UNLOCK_MS = getCapsuleUnlockMs();
+const STORAGE_MEETING_WHEN = "beril_meeting_when_v1";
+const STORAGE_MEETING_PLACE = "beril_meeting_place_v1";
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Gizli sekme gibi depolama kapalıysa sessizce geç.
+  }
 }
 
 export default function App() {
@@ -57,7 +77,14 @@ export default function App() {
   const [capsuleNowMs, setCapsuleNowMs] = useState(() => Date.now());
   const [capsuleOpen, setCapsuleOpen] = useState(false);
   const [capsuleNudge, setCapsuleNudge] = useState(false);
-  const [calendarStatus, setCalendarStatus] = useState<CopyStatus>("idle");
+  const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>("idle");
+  const [meetingWhen, setMeetingWhen] = useState<string>(() => {
+    const saved = readStorage(STORAGE_MEETING_WHEN);
+    return saved && parseMeetingLocal(saved) ? saved : DEFAULT_MEETING_LOCAL;
+  });
+  const [meetingPlace, setMeetingPlace] = useState<string>(
+    () => readStorage(STORAGE_MEETING_PLACE) ?? ""
+  );
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const shouldAutoPlayRef = useRef(true);
@@ -464,34 +491,51 @@ export default function App() {
     }
   }, []);
 
+  // Seçtiği tarih ve yeri cihazında hatırla.
+  useEffect(() => {
+    writeStorage(STORAGE_MEETING_WHEN, meetingWhen);
+  }, [meetingWhen]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_MEETING_PLACE, meetingPlace);
+  }, [meetingPlace]);
+
   const handleDownloadCalendar = useCallback(() => {
-    try {
-      const ics = buildMeetingIcs();
-      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const start = parseMeetingLocal(meetingWhen);
 
-      if (calendarUrlRef.current !== null) {
-        URL.revokeObjectURL(calendarUrlRef.current);
+    if (!start) {
+      setCalendarStatus("invalid");
+    } else if (start.getTime() <= Date.now()) {
+      setCalendarStatus("past");
+    } else {
+      try {
+        const ics = buildMeetingIcs(start, meetingPlace);
+        const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+
+        if (calendarUrlRef.current !== null) {
+          URL.revokeObjectURL(calendarUrlRef.current);
+        }
+        const url = URL.createObjectURL(blob);
+        calendarUrlRef.current = url;
+
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "beril-bulusma.ics";
+        link.style.position = "fixed";
+        link.style.left = "-9999px";
+        document.body.appendChild(link);
+        link.click();
+        window.setTimeout(() => link.remove(), 1500);
+
+        setCalendarStatus("ok");
+      } catch {
+        setCalendarStatus("fail");
       }
-      const url = URL.createObjectURL(blob);
-      calendarUrlRef.current = url;
-
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "beril-bulusma.ics";
-      link.style.position = "fixed";
-      link.style.left = "-9999px";
-      document.body.appendChild(link);
-      link.click();
-      window.setTimeout(() => link.remove(), 1500);
-
-      setCalendarStatus("ok");
-    } catch {
-      setCalendarStatus("fail");
     }
 
     if (calendarTimerRef.current !== null) window.clearTimeout(calendarTimerRef.current);
-    calendarTimerRef.current = window.setTimeout(() => setCalendarStatus("idle"), 4000);
-  }, []);
+    calendarTimerRef.current = window.setTimeout(() => setCalendarStatus("idle"), 5000);
+  }, [meetingPlace, meetingWhen]);
 
   const toggleMusic = useCallback(async () => {
     const audio = setupAudio();
@@ -670,9 +714,11 @@ export default function App() {
                         </span>
                       </button>
                       {capsuleOpen && (
-                        <p className="fade-up mt-3 border-t border-white/[0.08] pt-3 text-sm leading-relaxed text-[#ece3dc]">
-                          {CAPSULE_MESSAGE}
-                        </p>
+                        <div className="fade-up mt-3 space-y-3 border-t border-white/[0.08] pt-3.5 text-[13.5px] leading-relaxed text-[#ece3dc]">
+                          {CAPSULE_MESSAGE.split("\n\n").map((paragraph, index) => (
+                            <p key={index}>{paragraph}</p>
+                          ))}
+                        </div>
                       )}
                     </>
                   ) : (
@@ -717,12 +763,48 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Takvime ekle */}
-                <div className="mb-5 w-full text-left">
+                {/* Buluşma tarihini Beril seçer + Takvime ekle */}
+                <div className="mb-5 w-full rounded-2xl border border-white/[0.09] bg-white/[0.03] px-4 py-3.5 text-left">
+                  <p className="text-xs font-medium text-[#efe6de]">Buluşma zamanını sen seç</p>
+                  <p className="mt-0.5 text-[11px] text-[#bfb1a7]">
+                    Günü ve saati sen belirle, takvimine ekleyelim.
+                  </p>
+
+                  <label htmlFor="meeting-datetime" className="mt-3 block text-[11px] text-[#cfc3b9]">
+                    Gün ve saat
+                  </label>
+                  <input
+                    id="meeting-datetime"
+                    type="datetime-local"
+                    value={meetingWhen}
+                    onChange={(event) => {
+                      setMeetingWhen(event.target.value);
+                      setCalendarStatus("idle");
+                    }}
+                    style={{ colorScheme: "dark" }}
+                    className="mt-1.5 w-full min-w-0 rounded-xl border border-white/10 bg-[#141018]/90 px-3 py-2.5 text-sm text-[#f6efe9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
+                  />
+
+                  <label htmlFor="meeting-place" className="mt-2.5 block text-[11px] text-[#cfc3b9]">
+                    Nerede? (isteğe bağlı)
+                  </label>
+                  <input
+                    id="meeting-place"
+                    type="text"
+                    maxLength={80}
+                    value={meetingPlace}
+                    onChange={(event) => {
+                      setMeetingPlace(event.target.value);
+                      setCalendarStatus("idle");
+                    }}
+                    placeholder="Örn: Moda’da kahve"
+                    className="mt-1.5 w-full min-w-0 rounded-xl border border-white/10 bg-[#141018]/90 px-3 py-2.5 text-sm text-[#f6efe9] placeholder:text-[#8e8179] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c]"
+                  />
+
                   <button
                     type="button"
                     onClick={handleDownloadCalendar}
-                    className="btn-quiet flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c] active:scale-[0.99]"
+                    className="btn-quiet mt-3 flex w-full items-center justify-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4847c] active:scale-[0.99]"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -739,12 +821,33 @@ export default function App() {
                     </svg>
                     <span>Buluşmayı takvime ekle</span>
                   </button>
-                  <div className="mt-1.5 text-center text-[11px] text-[#c2b4aa]" aria-live="polite">
+
+                  <div
+                    className={`mt-2 text-center text-[11px] leading-snug ${
+                      calendarStatus === "invalid" ||
+                      calendarStatus === "past" ||
+                      calendarStatus === "fail"
+                        ? "text-[#e8b4a6]"
+                        : calendarStatus === "ok"
+                          ? "text-[#cde3c5]"
+                          : "text-[#c2b4aa]"
+                    }`}
+                    aria-live="polite"
+                  >
                     {calendarStatus === "ok"
                       ? "Takvim dosyası indirildi. Takvim uygulamasında açabilirsin."
-                      : calendarStatus === "fail"
-                        ? "Dosya indirilemedi. Tarayıcı indirmelere izin vermiyor olabilir."
-                        : MEETING_DATE_LABEL}
+                      : calendarStatus === "invalid"
+                        ? "Önce geçerli bir gün ve saat seç."
+                        : calendarStatus === "past"
+                          ? "Seçtiğin saat geçmişte kaldı. İleride bir zaman seçelim."
+                          : calendarStatus === "fail"
+                            ? "Dosya indirilemedi. Tarayıcı indirmelere izin vermiyor olabilir."
+                            : (() => {
+                                const parsed = parseMeetingLocal(meetingWhen);
+                                return parsed
+                                  ? `Seçtiğin zaman: ${formatMeetingLabel(parsed)}`
+                                  : "Gün ve saat seçmeyi unutma.";
+                              })()}
                   </div>
                 </div>
 

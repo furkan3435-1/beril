@@ -7,7 +7,7 @@ Beril için hazırlanmış tek sayfalık bir sürpriz. React + Vite + Tailwind +
 - Arka planda `public/eyes.jpg` üzerine kurulu göz katmanı: yumuşak geçişli parlak görüntü, parallax, dokunma/kaydırma tepkisi ve "Hayır" sayısına bağlı çok ince gerilim (`prefers-reduced-motion` destekli)
 - 24 Aralık 2026, 21.32 (`+03:00`) baz alınarak saniyelik canlı tanışma sayacı
 - Samimi Türkçe "Hayır" notları, sınırlar içinde kalan ve mobilde tıklanabilir kalan kaçan "Hayır" düğmesi
-- "Evet" ekranı: tanışma sayacı, zaman kapsülü (saati gelince açılan not), `.ics` buluşma takvimi indirme, bağlantı kopyalama, soruyu tekrar gösterme ve "Sadece gözleri izle" modu
+- "Evet" ekranı: tanışma sayacı, zaman kapsülü (saati gelince açılan not), buluşma gününü/saatini (ve isteğe bağlı yeri) Beril'in seçip `.ics` takvim dosyası indirmesi, bağlantı kopyalama, soruyu tekrar gösterme ve "Sadece gözleri izle" modu
 - `public/music.mp3` arka plan müziği: ilk etkileşimde başlama, aç/kapat, ses seviyesi ve durum göstergesi
 
 ## Yerel çalıştırma
@@ -48,5 +48,5 @@ Ardından **Settings → Pages → Source: Deploy from a branch → `gh-pages` /
 - Göz görselini değiştirmek için `public/eyes.jpg` dosyasını değiştir.
 - Müziği değiştirmek için `public/music.mp3` dosyasını değiştir.
 - Tanışma tarihini değiştirmek için `src/components/MeetCounter.tsx` içindeki `MET_AT_ISO` sabitini güncelle.
-- Buluşma takvimi tarih/saat/yer bilgisini değiştirmek için `src/data/calendarPlan.ts` içindeki `MEETING_*` sabitlerini güncelle.
+- Buluşma takvimindeki önerilen ilk tarih (`DEFAULT_MEETING_LOCAL`), süre (`MEETING_DURATION_MINUTES`) ve başlık/açıklama için `src/data/calendarPlan.ts` dosyasını düzenle. Kesin tarihi, saati ve yeri sayfada ziyaretçi (Beril) seçer; seçimi kendi tarayıcısında saklanır.
 - Zaman kapsülünün açılacağı tarihi ve mesajı değiştirmek için `src/data/capsule.ts` içindeki `CAPSULE_*` sabitlerini güncelle.
